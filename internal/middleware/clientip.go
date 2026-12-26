@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+// ClientIPResolver turns a request into the address a rate limit applies to.
+// With no trusted proxies configured, that address is always the direct peer.
 type ClientIPResolver struct {
 	trustedProxies []*net.IPNet
 }

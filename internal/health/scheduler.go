@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+// Scheduler waits the configured interval plus a random jitter, so backends
+// are not all probed at the same moment.
 type Scheduler struct {
 	interval time.Duration
 	jitter   time.Duration

@@ -1,3 +1,5 @@
+// Command reverse-proxy accepts client requests and forwards them.
+// It loads one configuration file, then stops the proxy on interrupt or SIGTERM.
 package main
 
 import (

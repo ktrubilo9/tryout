@@ -1,5 +1,12 @@
+// Package config loads, checks, and stores the proxy configuration.
+// A change is written only after it validates. The snapshot requests use is
+// replaced only after that write succeeds, so a rejected change leaves the
+// running configuration where it was. Unknown JSON fields are rejected, so a
+// typo cannot be skipped.
 package config
 
+// FullConfig is one configuration file. Fields that exist only at runtime,
+// such as whether a backend is healthy, are not stored here.
 type FullConfig struct {
 	Server       ServerConfig        `json:"server"`
 	LoadBalancer LoadBalancingConfig `json:"load_balancing"`

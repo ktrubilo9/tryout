@@ -1,3 +1,6 @@
+// Package lb picks a backend for one request.
+// least-connections, adaptive, and random-two are the named strategies. Any
+// other name is least-connections, and that substitution is logged.
 package lb
 
 import (

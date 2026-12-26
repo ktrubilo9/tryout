@@ -1,3 +1,7 @@
+// Package proxy wires the process: the public HTTP server, health checks,
+// metric collectors, and the gRPC control plane.
+// Stopping the proxy stops those together. Choosing a backend and writing the
+// response is internal/proxy/handler.
 package proxy
 
 import (

@@ -13,6 +13,7 @@ import (
 	"github.com/ktrubilo9/tryout/internal/config"
 )
 
+// HTTPProber sends the configured health request on its own transport.
 type HTTPProber struct {
 	client *http.Client
 }

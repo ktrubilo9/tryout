@@ -1,3 +1,8 @@
+// Package metrics counts requests and keeps the latest resource sample for
+// Prometheus and the admin JSON API.
+// Handlers and collectors write the same counters, so those fields are atomic.
+// One client request can record several backend attempts. A client that goes
+// away is not counted as a backend failure.
 package metrics
 
 import (
@@ -7,6 +12,8 @@ import (
 	"time"
 )
 
+// Metrics is the process-wide counters. RecordRequestEnd counts the client
+// request and the backend result. RecordBackendResult counts only the attempt.
 type Metrics struct {
 	StartTime time.Time
 

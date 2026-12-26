@@ -1,3 +1,7 @@
+// Package runtime publishes the configuration, HTTP client, and load balancer
+// that a request is served with.
+// Handlers load one state and keep it. The next update stores a different
+// state, so a request already in progress is not mixed with the new one.
 package runtime
 
 import (
@@ -29,6 +33,8 @@ type RuntimeState struct {
 	backendStatuses map[string]*BackendStatus
 }
 
+// Runtime owns the published state and the backend health records.
+// updateMu is held while a new state is built. Readers do not take it.
 type Runtime struct {
 	updateMu sync.Mutex
 
