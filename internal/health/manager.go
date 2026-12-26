@@ -17,7 +17,8 @@ import (
 var ErrHealthManagerRunning = errors.New("health manager is already running")
 
 // HealthManager runs the probe schedule.
-// Start may be called once. A second call returns ErrHealthManagerRunning.
+// Start returns ErrHealthManagerRunning if the manager is already running.
+// After Stop, it can be started again.
 // When health checks are disabled, Start returns nil and does not probe.
 type HealthManager struct {
 	runtime HealthRuntime

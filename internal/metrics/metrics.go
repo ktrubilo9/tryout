@@ -1,5 +1,5 @@
 // Package metrics counts requests and keeps the latest resource sample for
-// Prometheus and the admin JSON API.
+// the JSON and Prometheus endpoints on the operational port.
 // Handlers and collectors write the same counters, so those fields are atomic.
 // One client request can record several backend attempts. A client that goes
 // away is not counted as a backend failure.
