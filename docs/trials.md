@@ -60,7 +60,10 @@ received. Those numbers are not used to judge the trial or to stop it:
   answer is not one.
 - `rescued` is how many requests failed on the first attempt and still
   finished without an error for the client.
-- A client that gave up waiting is neither. It stays in `clients_gone`.
+- A client that gave up waiting is neither. It stays in `clients_gone`,
+  unless the first attempt had already failed: if the client left while
+  waiting for the rescue, the request is only in `errors`, not in
+  `clients_gone`.
 - `affected_clients` is how many clients saw at least one user error. Like
   `clients`, it is counted up to 1,000. From there `affected_clients_at_least`
   is true and the number is a lower bound. `user_errors` keeps counting.
