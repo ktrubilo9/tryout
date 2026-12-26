@@ -38,10 +38,18 @@ type proxyCollector struct {
 
 func newProxyCollector(rt *runtime.Runtime) *proxyCollector {
 	return &proxyCollector{
-		rt:                      rt,
-		goroutinesDesc:          prometheus.NewDesc("reverse_proxy_goroutines", "Number of goroutines", nil, nil),
-		memoryPercentDesc:       prometheus.NewDesc("reverse_proxy_memory_percent", "Memory usage percent", nil, nil),
-		cpuPercentDesc:          prometheus.NewDesc("reverse_proxy_cpu_percent", "CPU usage percent", nil, nil),
+		rt:             rt,
+		goroutinesDesc: prometheus.NewDesc("reverse_proxy_goroutines", "Number of goroutines", nil, nil),
+		memoryPercentDesc: prometheus.NewDesc(
+			"reverse_proxy_memory_percent",
+			"Resident memory of this process, as a percent of the machine",
+			nil, nil,
+		),
+		cpuPercentDesc: prometheus.NewDesc(
+			"reverse_proxy_cpu_percent",
+			"CPU time of this process, as a percent of the machine",
+			nil, nil,
+		),
 		uptimeSecondsDesc:       prometheus.NewDesc("reverse_proxy_uptime_seconds", "Proxy uptime", nil, nil),
 		requestsTotalDesc:       prometheus.NewDesc("reverse_proxy_requests_total", "Total requests", nil, nil),
 		failedRequestsTotalDesc: prometheus.NewDesc("reverse_proxy_failed_requests_total", "Total failed requests", nil, nil),

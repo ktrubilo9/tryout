@@ -295,6 +295,7 @@
           "refId": "A"
         }
       ],
+      "description": "CPU time of this proxy process, as a percent of the machine. Other processes are not included.",
       "title": "Proxy CPU",
       "type": "stat"
     },
@@ -862,6 +863,7 @@
           "refId": "B"
         }
       ],
+      "description": "CPU and memory of this proxy process, as a percent of the machine. Other processes are not included.",
       "title": "Proxy Resource Pressure",
       "type": "timeseries"
     },
