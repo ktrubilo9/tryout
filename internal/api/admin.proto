@@ -231,6 +231,17 @@ message TrialSide {
     double latency_p50_ms = 9;
     double latency_p95_ms = 10;
     double latency_p99_ms = 11;
+    // What the client received. Not used to judge the trial or to stop it.
+    // user_errors counts requests that ended in an error for the client.
+    uint64 user_errors = 12;
+    // rescued counts requests whose first attempt failed and that the client
+    // still finished without an error. A client that gave up is neither.
+    uint64 rescued = 13;
+    // Distinct clients that saw at least one user error, up to the same limit
+    // as clients. Above it, affected_clients means "at least" and user_errors
+    // keeps counting.
+    int32 affected_clients = 14;
+    bool affected_clients_at_least = 15;
 }
 
 message TrialErrors {

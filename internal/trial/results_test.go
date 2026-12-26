@@ -135,6 +135,108 @@ func TestTrialEndsWhenShareIsExceeded(t *testing.T) {
 	}
 }
 
+func TestClientOutcomeIsSeparateFromJudging(t *testing.T) {
+	run := startTestTrial(t, 5)
+	twin := startTestTrial(t, 5)
+	client := Assignment{Side: Trial, client: 7}
+	cases := []struct {
+		observation Observation
+		received    ClientOutcome
+	}{
+		{Observation{Outcome: decision.Failed}, ClientOK},
+		{Observation{Outcome: decision.NoBackend}, ClientOK},
+		{Observation{Outcome: decision.Responded, StatusCode: 500}, ClientError},
+		{Observation{Outcome: decision.Responded, StatusCode: 200, BrokenOff: true}, ClientError},
+		{Observation{Outcome: decision.ClientGone}, ClientGaveUp},
+		{Observation{Outcome: decision.Responded, StatusCode: 404}, ClientOK},
+		{Observation{BackendID: "v2", Outcome: decision.TimedOut}, ClientGaveUp},
+	}
+	for _, tt := range cases {
+		run.Record(client, tt.observation, testStart)
+		run.NoteClient(client, tt.observation, tt.received)
+		twin.Record(client, tt.observation, testStart)
+	}
+
+	got, other := run.Results().Trial, twin.Results().Trial
+	if got.Errors != other.Errors || got.ErrorRate != other.ErrorRate || got.ClientsGone != other.ClientsGone || got.Requests != other.Requests {
+		t.Errorf("judging changed: with client view %+v, without %+v", got, other)
+	}
+	if got.UserErrors != 2 || got.Rescued != 2 || got.AffectedClients != 1 {
+		t.Errorf("user errors = %d, rescued = %d, affected = %d, want 2, 2, 1", got.UserErrors, got.Rescued, got.AffectedClients)
+	}
+	if diff, twinDiff := run.Results().ErrorRateDifference, twin.Results().ErrorRateDifference; (diff == nil) != (twinDiff == nil) {
+		t.Errorf("interval = %v, twin = %v", diff, twinDiff)
+	}
+}
+
+func TestAffectedClientsAreBounded(t *testing.T) {
+	run := startTestTrial(t, 5)
+	failed := Observation{Outcome: decision.Failed}
+	for client := range uint64(MaxCountedClients) {
+		assignment := Assignment{Side: Trial, client: client}
+		run.Record(assignment, failed, testStart)
+		run.NoteClient(assignment, failed, ClientError)
+	}
+	extra := Assignment{Side: Trial, client: MaxCountedClients + 1}
+	run.Record(extra, failed, testStart)
+	run.NoteClient(extra, failed, ClientError)
+	got := run.Results().Trial
+	if got.AffectedClients != MaxCountedClients || got.UserErrors != uint64(MaxCountedClients)+1 {
+		t.Errorf("affected = %d, user errors = %d, want %d and %d", got.AffectedClients, got.UserErrors, MaxCountedClients, MaxCountedClients+1)
+	}
+
+	other := startTestTrial(t, 5)
+	ok := Observation{Outcome: decision.Responded, StatusCode: 200}
+	for client := range uint64(MaxCountedClients) {
+		assignment := Assignment{Side: Current, client: client}
+		other.Record(assignment, ok, testStart)
+		other.NoteClient(assignment, ok, ClientOK)
+	}
+	bad := Assignment{Side: Current, client: MaxCountedClients + 5}
+	other.Record(bad, failed, testStart)
+	other.NoteClient(bad, failed, ClientError)
+	if got := other.Results().Current; got.AffectedClients != 1 || got.Clients != MaxCountedClients || got.UserErrors != 1 || got.Rescued != 0 {
+		t.Errorf("successful clients changed the user-error count: %+v", got)
+	}
+}
+
+func TestRescuesDoNotChangeTheStop(t *testing.T) {
+	stopAt := func(note bool) (requests int, rate float64, reason EndReason) {
+		t.Helper()
+		run := startTestTrial(t, 20)
+		for i := uint64(0); ; i++ {
+			side := Current
+			observation := Observation{Outcome: decision.Responded, StatusCode: 200}
+			if i%5 == 0 {
+				side = Trial
+				requests++
+				observation = Observation{Outcome: decision.Failed}
+			}
+			assignment := Assignment{Side: side, client: i}
+			reason = run.Record(assignment, observation, testStart)
+			if note && side == Trial {
+				run.NoteClient(assignment, observation, ClientOK)
+			}
+			if reason != "" || requests > 80 {
+				rate = run.Results().Trial.ErrorRate
+				if note {
+					got := run.Results().Trial
+					if got.Rescued != uint64(requests) || got.UserErrors != 0 {
+						t.Errorf("rescued = %d, user errors = %d after %d trial requests", got.Rescued, got.UserErrors, requests)
+					}
+				}
+				return requests, rate, reason
+			}
+		}
+	}
+	withRequests, withRate, withReason := stopAt(true)
+	withoutRequests, withoutRate, withoutReason := stopAt(false)
+	if withRequests != withoutRequests || withRate != withoutRate || withReason != withoutReason || withReason != TooManyErrors {
+		t.Errorf("stop with rescues = %d requests at rate %v (%s), without = %d at %v (%s)",
+			withRequests, withRate, withReason, withoutRequests, withoutRate, withoutReason)
+	}
+}
+
 func TestCountedClientsAreBounded(t *testing.T) {
 	run := startTestTrial(t, 5)
 	for client := range uint64(MaxCountedClients + 500) {

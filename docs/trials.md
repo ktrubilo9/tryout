@@ -51,6 +51,20 @@ much higher the trial's error rate is, with a 95% interval:
 - A backend that answers 404 to everything has no errors. Compare the
   `status_classes` of both sides as well.
 
+The error rate counts the first attempt, so a failure that the current
+backends rescued still counts. The same response also shows what clients
+received. Those numbers are not used to judge the trial or to stop it:
+
+- `user_errors` is how many requests ended in an error for the client: a 5xx
+  answer, a 502 or 503 from the proxy, or a response that broke off. A 4xx
+  answer is not one.
+- `rescued` is how many requests failed on the first attempt and still
+  finished without an error for the client.
+- A client that gave up waiting is neither. It stays in `clients_gone`.
+- `affected_clients` is how many clients saw at least one user error. Like
+  `clients`, it is counted up to 1,000. From there `affected_clients_at_least`
+  is true and the number is a lower bound. `user_errors` keeps counting.
+
 `GET /api/decisions` shows the trial and side of each recent request.
 
 ## Keep or stop

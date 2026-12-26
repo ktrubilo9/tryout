@@ -21,6 +21,9 @@ change configuration formats and behavior; such changes are listed under
 
 ### Added
 
+- `GET /api/trial` reports `user_errors`, `rescued` and `affected_clients` for
+  each side: what clients received, beside the first-attempt error rate. The
+  error rate and the automatic stop are unchanged (#140).
 - `DELETE /api/security/policies/{id}` removes a security policy that no virtual
   host uses. The `default` policy cannot be removed.
 - Prometheus shows the requests and errors of both sides of a trial, and the

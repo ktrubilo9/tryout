@@ -18,6 +18,7 @@ import (
 	"github.com/ktrubilo9/tryout/internal/decision"
 	"github.com/ktrubilo9/tryout/internal/lb"
 	"github.com/ktrubilo9/tryout/internal/proxy/runtime"
+	"github.com/ktrubilo9/tryout/internal/trial"
 )
 
 // statusClientClosedRequest is the non-standard code nginx uses for a client that
@@ -133,6 +134,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 
 		if len(backends) == 0 {
 			trialReq.observe(decision.NoBackend, "", 0, 0)
+			trialReq.clientReceived(trial.ClientError)
 			routing.Time = time.Now()
 			routing.Attempt = 1
 			routing.Outcome = decision.NoBackend
@@ -174,6 +176,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			if backend != nil {
 				state.Metrics.RecordRequestCanceled(backend.URL)
 			}
+			trialReq.clientReceived(trial.ClientGaveUp)
 			fail(statusClientClosedRequest, "Client closed request")
 			return
 		}
@@ -196,6 +199,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			} else {
 				state.Metrics.RecordRejectedRequest()
 			}
+			trialReq.clientReceived(trial.ClientError)
 			fail(statusCode, responseMessage)
 			return
 		}
@@ -228,6 +232,11 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		if writeErr != nil || (readErr != nil && r.Context().Err() != nil) {
 			attrs = append(attrs, slog.String("error_type", "client_closed"))
 			trialReq.clientLeft()
+			if resp.StatusCode >= http.StatusInternalServerError {
+				trialReq.clientReceived(trial.ClientError)
+			} else {
+				trialReq.clientReceived(trial.ClientGaveUp)
+			}
 			state.Metrics.RecordRequestCanceled(backend.URL)
 			logRequest(slog.LevelInfo, "Client disconnected before the response was complete", resp.StatusCode)
 			return
@@ -235,6 +244,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		if readErr != nil {
 			attrs = append(attrs, slog.String("error_type", "upstream_body"), slog.Any("error", readErr))
 			trialReq.bodyBroken()
+			trialReq.clientReceived(trial.ClientError)
 			state.Metrics.RecordRequestEnd(backend.URL, latencyMs, true, http.StatusBadGateway)
 			logRequest(slog.LevelError, "Backend response ended early after headers were sent", resp.StatusCode)
 			// The status line is already on the wire. Returning normally would
@@ -248,6 +258,11 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 
 		// Latency is the time until the backend's headers arrived. Including the
 		// body would make backends that serve large files look slow.
+		if resp.StatusCode >= http.StatusInternalServerError {
+			trialReq.clientReceived(trial.ClientError)
+		} else {
+			trialReq.clientReceived(trial.ClientOK)
+		}
 		state.Metrics.RecordRequestEnd(backend.URL, latencyMs, resp.StatusCode >= http.StatusInternalServerError, int32(resp.StatusCode))
 		logRequest(statusLevel(resp.StatusCode), "HTTP request", resp.StatusCode)
 	}

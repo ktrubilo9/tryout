@@ -32,17 +32,21 @@ type trialResponse struct {
 }
 
 type trialSideResponse struct {
-	Requests           uint64            `json:"requests"`
-	Clients            int32             `json:"clients"`
-	ClientsAtLeast     bool              `json:"clients_at_least"`
-	ClientsGone        uint64            `json:"clients_gone"`
-	ErrorRate          float64           `json:"error_rate"`
-	Errors             trialErrors       `json:"errors"`
-	StatusClasses      map[string]uint64 `json:"status_classes"`
-	RequestsPerBackend map[string]uint64 `json:"requests_per_backend"`
-	LatencyP50Ms       float64           `json:"latency_p50_ms"`
-	LatencyP95Ms       float64           `json:"latency_p95_ms"`
-	LatencyP99Ms       float64           `json:"latency_p99_ms"`
+	Requests               uint64            `json:"requests"`
+	Clients                int32             `json:"clients"`
+	ClientsAtLeast         bool              `json:"clients_at_least"`
+	ClientsGone            uint64            `json:"clients_gone"`
+	ErrorRate              float64           `json:"error_rate"`
+	UserErrors             uint64            `json:"user_errors"`
+	Rescued                uint64            `json:"rescued"`
+	AffectedClients        int32             `json:"affected_clients"`
+	AffectedClientsAtLeast bool              `json:"affected_clients_at_least"`
+	Errors                 trialErrors       `json:"errors"`
+	StatusClasses          map[string]uint64 `json:"status_classes"`
+	RequestsPerBackend     map[string]uint64 `json:"requests_per_backend"`
+	LatencyP50Ms           float64           `json:"latency_p50_ms"`
+	LatencyP95Ms           float64           `json:"latency_p95_ms"`
+	LatencyP99Ms           float64           `json:"latency_p99_ms"`
 }
 
 type trialInterval struct {
@@ -80,6 +84,8 @@ func newTrialSideResponse(s *adminpb.TrialSide) trialSideResponse {
 	response := trialSideResponse{
 		Requests: s.GetRequests(), Clients: s.GetClients(), ClientsAtLeast: s.GetClientsAtLeast(),
 		ClientsGone: s.GetClientsGone(), ErrorRate: s.GetErrorRate(),
+		UserErrors: s.GetUserErrors(), Rescued: s.GetRescued(),
+		AffectedClients: s.GetAffectedClients(), AffectedClientsAtLeast: s.GetAffectedClientsAtLeast(),
 		Errors: trialErrors{
 			Total: e.GetTotal(), ServerError: e.GetServerError(), TimedOut: e.GetTimedOut(),
 			Failed: e.GetFailed(), BrokenOff: e.GetBrokenOff(), NoBackend: e.GetNoBackend(),

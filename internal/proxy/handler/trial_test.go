@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -108,16 +109,19 @@ func TestTrialRescuesUsersButCountsFailures(t *testing.T) {
 		wantStatus int
 		wantBody   string
 		wantErrors trial.Errors
+		wantUsers  uint64
+		wantSaved  uint64
+		wantHit    int
 	}{
 		{name: "failed attempt is retried on the current side", method: http.MethodGet,
-			wantStatus: 200, wantBody: "current", wantErrors: trial.Errors{Failed: 1}},
+			wantStatus: 200, wantBody: "current", wantErrors: trial.Errors{Failed: 1}, wantSaved: 1},
 		{name: "unsafe request is not retried", method: http.MethodPost,
-			wantStatus: 502, wantErrors: trial.Errors{Failed: 1}},
+			wantStatus: 502, wantErrors: trial.Errors{Failed: 1}, wantUsers: 1, wantHit: 1},
 		{name: "unhealthy trial backend is replaced", method: http.MethodPost, unhealthy: true,
-			wantStatus: 200, wantBody: "current", wantErrors: trial.Errors{NoBackend: 1}},
+			wantStatus: 200, wantBody: "current", wantErrors: trial.Errors{NoBackend: 1}, wantSaved: 1},
 		{name: "error response is passed on", method: http.MethodGet,
 			trialURL:   func(t *testing.T) string { return startBackend(t, answering(500, "broken")).URL },
-			wantStatus: 500, wantBody: "broken", wantErrors: trial.Errors{ServerError: 1}},
+			wantStatus: 500, wantBody: "broken", wantErrors: trial.Errors{ServerError: 1}, wantUsers: 1, wantHit: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,6 +143,10 @@ func TestTrialRescuesUsersButCountsFailures(t *testing.T) {
 			if results.Trial.Errors != tt.wantErrors || results.Trial.Requests != 1 || results.Trial.ErrorRate != 1 {
 				t.Errorf("trial = %+v, want one request with %+v", results.Trial, tt.wantErrors)
 			}
+			if results.Trial.UserErrors != tt.wantUsers || results.Trial.Rescued != tt.wantSaved || results.Trial.AffectedClients != tt.wantHit {
+				t.Errorf("user errors = %d, rescued = %d, affected = %d, want %d, %d, %d",
+					results.Trial.UserErrors, results.Trial.Rescued, results.Trial.AffectedClients, tt.wantUsers, tt.wantSaved, tt.wantHit)
+			}
 			if results.Current.Requests != 0 {
 				t.Errorf("the rescue was counted for the current side: %+v", results.Current)
 			}
@@ -157,8 +165,66 @@ func TestTrialCountsFailuresOfCurrentSideAlike(t *testing.T) {
 	if rec := sendAs(rt, client, http.MethodGet, "/"); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want 503 without a healthy backend", rec.Code)
 	}
-	if got, want := run.Results().Current.Errors, (trial.Errors{Failed: 1, NoBackend: 1}); got != want {
-		t.Errorf("errors = %+v, want %+v", got, want)
+	got := run.Results().Current
+	if want := (trial.Errors{Failed: 1, NoBackend: 1}); got.Errors != want || got.UserErrors != 2 || got.Rescued != 0 || got.AffectedClients != 1 {
+		t.Errorf("current side = %+v, want two user errors and no rescue", got)
+	}
+}
+
+func TestTrialClientGaveUpIsNeitherErrorNorRescue(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	backend := startBackend(t, func(http.ResponseWriter, *http.Request) {
+		close(entered)
+		<-release
+	})
+	t.Cleanup(func() { close(release) })
+	rt, run := newTrialProxy(t, startBackend(t, answering(200, "current")).URL, backend.URL)
+
+	req := httptest.NewRequest(http.MethodGet, "http://app.local/", nil)
+	req.Header.Set("X-Forwarded-For", clientOn(t, run, trial.Trial))
+	ctx, cancel := context.WithCancel(req.Context())
+	req = req.WithContext(ctx)
+	go func() {
+		<-entered
+		cancel()
+	}()
+	ProxyHandler(rt).ServeHTTP(httptest.NewRecorder(), req)
+
+	got := run.Results().Trial
+	if got.ClientsGone != 1 || got.Errors != (trial.Errors{}) || got.UserErrors != 0 || got.Rescued != 0 || got.AffectedClients != 0 || got.ErrorRate != 0 {
+		t.Errorf("trial = %+v, a client that gave up is neither an error nor a rescue", got)
+	}
+}
+
+func TestTrialClientLeavingDuringTheBodyIsNotAnError(t *testing.T) {
+	started := make(chan struct{})
+	backend := startBackend(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "20")
+		_, _ = io.WriteString(w, "hi")
+		w.(http.Flusher).Flush()
+		close(started)
+		<-r.Context().Done()
+		panic(http.ErrAbortHandler)
+	})
+	rt, run := newTrialProxy(t, startBackend(t, answering(200, "current")).URL, backend.URL)
+
+	req := httptest.NewRequest(http.MethodGet, "http://app.local/", nil)
+	req.Header.Set("X-Forwarded-For", clientOn(t, run, trial.Trial))
+	ctx, cancel := context.WithCancel(context.Background())
+	req = req.WithContext(ctx)
+	go func() {
+		<-started
+		cancel()
+	}()
+	func() {
+		defer func() { _ = recover() }()
+		ProxyHandler(rt).ServeHTTP(httptest.NewRecorder(), req)
+	}()
+
+	got := run.Results().Trial
+	if got.ClientsGone != 1 || got.Errors.BrokenOff != 0 || got.UserErrors != 0 || got.Rescued != 0 || got.ErrorRate != 0 {
+		t.Errorf("trial = %+v, leaving during a successful body is not an error", got)
 	}
 }
 
@@ -179,8 +245,9 @@ func TestTrialCountsBrokenOffResponses(t *testing.T) {
 		}()
 		sendAs(rt, clientOn(t, run, trial.Trial), http.MethodGet, "/")
 	}()
-	if got, want := run.Results().Trial.Errors, (trial.Errors{BrokenOff: 1}); got != want {
-		t.Errorf("errors = %+v, want %+v", got, want)
+	got := run.Results().Trial
+	if want := (trial.Errors{BrokenOff: 1}); got.Errors != want || got.UserErrors != 1 || got.Rescued != 0 || got.AffectedClients != 1 {
+		t.Errorf("trial = %+v, a broken body is an error for the client", got)
 	}
 }
 
