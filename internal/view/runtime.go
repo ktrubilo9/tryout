@@ -1,3 +1,7 @@
+// Package view holds the read-only responses built from the proxy's state and
+// metrics.
+// It is not the configuration file. A response can include runtime facts, such
+// as whether a backend is active, that are not written back to disk.
 package view
 
 import "github.com/ktrubilo9/tryout/internal/config"

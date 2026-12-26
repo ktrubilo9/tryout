@@ -1,3 +1,7 @@
+// Package grpc is the proxy's control plane.
+// It listens on ADMIN_GRPC_ADDR, or 127.0.0.1:50051 when that is unset, and it
+// refuses to start without ADMIN_GRPC_TOKEN. The message types are generated in
+// internal/api/adminpb and are not edited in this package.
 package grpc
 
 import (

@@ -1,3 +1,7 @@
+// Package middleware wraps the public HTTP server.
+// A forwarding header is trusted only when the direct peer is in the configured
+// proxy list. Any other client is the TCP peer, so it cannot pick the address
+// used for rate limiting.
 package middleware
 
 import "net/http"

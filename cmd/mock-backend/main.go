@@ -1,3 +1,7 @@
+// Command mock-backend is the demo server used by Docker Compose.
+// It is not part of the proxy. When DROP_REQUESTS is true, only requests
+// handled by / abort the connection. /health, /work, and /delay still answer,
+// which is how a trial can watch a version that looks healthy but drops traffic.
 package main
 
 import (

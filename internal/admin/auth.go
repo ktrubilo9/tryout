@@ -1,3 +1,6 @@
+// Package admin checks the bearer token on the configuration API.
+// The comparison is constant time. When authentication is on and the token is
+// empty, every request is rejected.
 package admin
 
 import (

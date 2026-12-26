@@ -1,3 +1,5 @@
+// Package handler serves one client request from one published runtime state.
+// It does not reload configuration in the middle of that request.
 package handler
 
 import (

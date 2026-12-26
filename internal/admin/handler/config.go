@@ -1,3 +1,5 @@
+// Package handler is the JSON API in front of the gRPC control plane.
+// It does not keep a second copy of the configuration.
 package handler
 
 import (

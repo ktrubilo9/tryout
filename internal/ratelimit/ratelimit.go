@@ -1,3 +1,6 @@
+// Package ratelimit is the token-bucket policy, one bucket per client address.
+// Applying it to an HTTP request is internal/middleware. A bucket that has
+// refilled is dropped, which bounds memory without granting extra requests.
 package ratelimit
 
 import (

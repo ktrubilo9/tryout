@@ -1,3 +1,6 @@
+// Command admin-api edits configuration over HTTP from a separate process.
+// It calls the proxy's gRPC control plane and does not forward client traffic.
+// ADMIN_API_TOKEN is required unless ADMIN_AUTH_ENABLED is false.
 package main
 
 import (

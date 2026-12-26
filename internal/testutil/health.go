@@ -1,3 +1,5 @@
+// Package testutil builds health-check configuration for tests.
+// Commands and the proxy do not import it.
 package testutil
 
 import "github.com/ktrubilo9/tryout/internal/config"

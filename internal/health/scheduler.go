@@ -6,6 +6,9 @@ import (
 	"time"
 )
 
+// Scheduler waits the configured interval plus a random jitter between rounds.
+// Each round queues all due backends together, so the jitter shifts the whole
+// round rather than spreading individual backends.
 type Scheduler struct {
 	interval time.Duration
 	jitter   time.Duration

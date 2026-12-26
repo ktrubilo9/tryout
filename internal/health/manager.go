@@ -1,3 +1,6 @@
+// Package health decides which backends should receive traffic.
+// Probes use their own HTTP client, so a slow health check does not occupy the
+// connections that serve client requests.
 package health
 
 import (
@@ -13,6 +16,10 @@ import (
 
 var ErrHealthManagerRunning = errors.New("health manager is already running")
 
+// HealthManager runs the probe schedule.
+// Start returns ErrHealthManagerRunning if the manager is already running.
+// After Stop, it can be started again.
+// When health checks are disabled, Start returns nil and does not probe.
 type HealthManager struct {
 	runtime HealthRuntime
 	metrics *metrics.Metrics

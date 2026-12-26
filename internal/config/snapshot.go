@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+// Snapshot is the lookup tables for one FullConfig. VHostsByDomain uses
+// NormalizeHost, the same reduction applied to a request's Host header.
 type Snapshot struct {
 	Raw            *FullConfig
 	BackendsById   map[string]*BackendConfig

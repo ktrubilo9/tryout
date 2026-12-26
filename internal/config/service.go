@@ -10,6 +10,10 @@ import (
 // ErrPersistence indicates that a validated configuration could not be saved.
 var ErrPersistence = errors.New("could not persist configuration")
 
+// Service is the configuration this process is running.
+// Snapshot returns the current indexes without copying them. Callers keep that
+// pointer for the work they are doing and do not assume a later call returns
+// the same one.
 type Service struct {
 	mu       sync.RWMutex
 	path     string
