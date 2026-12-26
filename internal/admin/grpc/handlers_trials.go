@@ -100,11 +100,15 @@ func trialSideToPB(side trial.SideResult) *adminpb.TrialSide {
 		classes[fmt.Sprintf("%dxx", class)] = side.StatusClasses[class]
 	}
 	return &adminpb.TrialSide{
-		Requests:       side.Requests,
-		Clients:        int32(side.Clients),
-		ClientsAtLeast: side.Clients >= trial.MaxCountedClients,
-		ClientsGone:    side.ClientsGone,
-		ErrorRate:      side.ErrorRate,
+		Requests:               side.Requests,
+		Clients:                int32(side.Clients),
+		ClientsAtLeast:         side.Clients >= trial.MaxCountedClients,
+		ClientsGone:            side.ClientsGone,
+		ErrorRate:              side.ErrorRate,
+		UserErrors:             side.UserErrors,
+		Rescued:                side.Rescued,
+		AffectedClients:        int32(side.AffectedClients),
+		AffectedClientsAtLeast: side.AffectedClients >= trial.MaxCountedClients,
 		Errors: &adminpb.TrialErrors{
 			Total:       side.Errors.Total(),
 			ServerError: side.Errors.ServerError,

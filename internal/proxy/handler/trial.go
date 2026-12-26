@@ -18,6 +18,7 @@ type trialRequest struct {
 	run         *trial.Run
 	assignment  trial.Assignment
 	observation *trial.Observation // of the first attempt, nil before it
+	received    trial.ClientOutcome
 }
 
 // joinTrial assigns a request to a side if its route is being tested.
@@ -71,11 +72,23 @@ func (t *trialRequest) clientLeft() {
 	}
 }
 
+// clientReceived notes what this client got. The first call wins, so a later
+// event cannot turn an error into a give-up or the other way around.
+func (t *trialRequest) clientReceived(outcome trial.ClientOutcome) {
+	if t != nil && t.received == 0 {
+		t.received = outcome
+	}
+}
+
 func (t *trialRequest) record() {
 	if t == nil || t.observation == nil {
 		return
 	}
-	if reason := t.run.Record(t.assignment, *t.observation, time.Now()); reason != "" {
+	reason := t.run.Record(t.assignment, *t.observation, time.Now())
+	if t.received != 0 {
+		t.run.NoteClient(t.assignment, *t.observation, t.received)
+	}
+	if reason != "" {
 		slog.Warn("Trial ended by itself",
 			"trial", t.run.ID,
 			"reason", reason,

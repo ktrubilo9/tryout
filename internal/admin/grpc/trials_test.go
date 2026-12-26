@@ -74,6 +74,19 @@ func TestStartTrialRejections(t *testing.T) {
 	}
 }
 
+func TestTrialSideReportsWhatClientsReceived(t *testing.T) {
+	below := trialSideToPB(trial.SideResult{UserErrors: 3, Rescued: 2, AffectedClients: 1, Clients: 2})
+	if below.UserErrors != 3 || below.Rescued != 2 || below.AffectedClients != 1 || below.AffectedClientsAtLeast || below.ClientsAtLeast {
+		t.Errorf("below the limit = %+v", below)
+	}
+	capped := trialSideToPB(trial.SideResult{
+		UserErrors: uint64(trial.MaxCountedClients) + 10, AffectedClients: trial.MaxCountedClients, Clients: trial.MaxCountedClients,
+	})
+	if capped.UserErrors != uint64(trial.MaxCountedClients)+10 || capped.AffectedClients != int32(trial.MaxCountedClients) || !capped.AffectedClientsAtLeast || !capped.ClientsAtLeast {
+		t.Errorf("at the limit = %+v", capped)
+	}
+}
+
 func TestTrialLifecycle(t *testing.T) {
 	server, configPath := newTrialTestServer(t)
 	ctx := t.Context()

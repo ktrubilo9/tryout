@@ -1348,7 +1348,9 @@ components:
       description: |
         Requests are counted for the side their client was assigned to, and only
         their first attempt, even if the other side had to step in.
-      required: [requests, clients, clients_at_least, clients_gone, error_rate, errors, status_classes, requests_per_backend, latency_p50_ms, latency_p95_ms, latency_p99_ms]
+        `user_errors`, `rescued` and `affected_clients` say what clients
+        received. They are not used to judge the trial or to stop it.
+      required: [requests, clients, clients_at_least, clients_gone, error_rate, user_errors, rescued, affected_clients, affected_clients_at_least, errors, status_classes, requests_per_backend, latency_p50_ms, latency_p95_ms, latency_p99_ms]
       properties:
         requests:
           type: integer
@@ -1368,6 +1370,28 @@ components:
           minimum: 0
           maximum: 1
           description: Errors divided by the requests that were not given up.
+        user_errors:
+          type: integer
+          format: uint64
+          description: |
+            Requests that ended in an error for the client: a 5xx answer, a 502
+            or 503 from the proxy, or a response that broke off. A 4xx answer is
+            not one. Not used to judge the trial or to stop it.
+        rescued:
+          type: integer
+          format: uint64
+          description: |
+            Requests whose first attempt failed and that the client still
+            finished without an error. A client that gave up is not rescued.
+            Not used to judge the trial or to stop it.
+        affected_clients:
+          type: integer
+          description: |
+            Distinct clients that saw at least one user error, counted up to
+            1,000. `user_errors` keeps counting past that limit.
+        affected_clients_at_least:
+          type: boolean
+          description: True if the limit was reached and `affected_clients` is a lower bound.
         errors:
           type: object
           additionalProperties: false

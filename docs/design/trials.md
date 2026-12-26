@@ -81,7 +81,11 @@ The address is the one `ClientIPResolver` determined. This has consequences:
 
 Steps 3 and 4 protect users, but must not make the trial look better than it is.
 **Requests are therefore counted for the side they were assigned to, and only the
-first attempt counts.** The same rule applies to the current side.
+first attempt counts.** The same rule applies to the current side. That is what
+the error rate and the automatic stop use. `GET /api/trial` also reports what
+each client received (`user_errors`, `rescued`, `affected_clients`). A rescued
+request still counts as an error for judging. A client that gave up is not a
+user error and not a rescue. None of these numbers is an input to the stop check.
 
 As today, only safe requests without a body are retried. Writes sent to a broken
 trial backend fail. An answer such as 500 is passed on, not retried. Trial
@@ -98,6 +102,9 @@ Both sides are measured over the same time and for the same route:
 | Errors | 5xx answers, timeouts, failed connections, broken-off responses, no backend available |
 | Status classes | 2xx to 5xx. A version that answers 404 to everything has no errors, but shows up here |
 | Client gave up | Not an error, but a slow side has more of them |
+| User errors | Requests that ended in an error for the client. Not used to stop the trial |
+| Rescued | The first attempt failed, and the client still finished without an error |
+| Affected clients | Clients that saw at least one user error, counted up to 1,000 |
 | Latency p50, p95, p99 | Time until the response headers, for requests that got an answer |
 | Requests per backend | Shows whether a new backend received traffic at all |
 

@@ -27,12 +27,14 @@ func TestTrialHTTPContract(t *testing.T) {
 	}
 	// Zeros are written out, so that a client does not have to guess them.
 	const emptySide = `{"requests":0,"clients":0,"clients_at_least":false,"clients_gone":0,"error_rate":0,
+		"user_errors":0,"rescued":0,"affected_clients":0,"affected_clients_at_least":false,
 		"errors":{"total":0,"server_error":0,"timed_out":0,"failed":0,"broken_off":0,"no_backend":0},
 		"status_classes":{},"requests_per_backend":{},"latency_p50_ms":0,"latency_p95_ms":0,"latency_p99_ms":0}`
 	trialJSON := `{"id":"` + id + `","domain":"app.local","current_backend_ids":["v1"],"backend_ids":["v2"],
 		"share_percent":5,"duration_minutes":60,"max_error_increase":10,"started_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-15T11:00:00Z",
 		"running":true,"can_keep":true,
 		"current":{"requests":3,"clients":2,"clients_at_least":false,"clients_gone":0,"error_rate":0,
+			"user_errors":0,"rescued":0,"affected_clients":0,"affected_clients_at_least":false,
 			"errors":{"total":0,"server_error":0,"timed_out":0,"failed":0,"broken_off":0,"no_backend":0},
 			"status_classes":{"2xx":3},"requests_per_backend":{"v1":3},"latency_p50_ms":1.5,"latency_p95_ms":0,"latency_p99_ms":0},
 		"trial":` + emptySide + `,

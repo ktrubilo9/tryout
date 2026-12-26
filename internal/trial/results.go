@@ -57,7 +57,26 @@ type recorder struct {
 	clients     map[uint64]struct{}
 	latency     latencyHistogram
 	groups      [clientGroups]clientGroup
+
+	// What clients received. Separate from the first-attempt counts above, and
+	// not an input to the error rate or the decision to stop.
+	userErrors uint64
+	rescued    uint64
+	affected   map[uint64]struct{}
 }
+
+// ClientOutcome is what the client received. It can differ from Observation,
+// which records only the first attempt.
+type ClientOutcome uint8
+
+const (
+	// ClientOK means the client got a finished response below 500. A 4xx is included.
+	ClientOK ClientOutcome = iota + 1
+	// ClientError means a 5xx answer, a 502 or 503 from the proxy, or a body that broke off.
+	ClientError
+	// ClientGaveUp means the client left before the response finished. It is not an error.
+	ClientGaveUp
+)
 
 // Record adds the result of a request to the side its client was assigned to, no
 // matter which backend served it in the end. If this ended the trial, it returns
@@ -91,6 +110,48 @@ func (s *recorder) count() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.requests
+}
+
+// NoteClient records what the client received. Call it after Record. It does
+// not change the error rate, the interval, or whether the trial stops.
+// A client that gave up is neither a user error nor a rescue. Rescued means
+// the first attempt failed and the client still finished without an error.
+func (r *Run) NoteClient(a Assignment, o Observation, received ClientOutcome) {
+	r.sides[a.Side].noteClient(a.client, o, received)
+}
+
+func (s *recorder) noteClient(client uint64, o Observation, received ClientOutcome) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch received {
+	case ClientError:
+		s.userErrors++
+		if s.affected == nil {
+			s.affected = make(map[uint64]struct{})
+		}
+		if len(s.affected) < MaxCountedClients {
+			s.affected[client] = struct{}{}
+		}
+	case ClientOK:
+		if attemptFailed(o) {
+			s.rescued++
+		}
+	}
+}
+
+// attemptFailed reports whether the first attempt counts as an error. It follows
+// the same cases as add, and it ignores a client that gave up.
+func attemptFailed(o Observation) bool {
+	switch o.Outcome {
+	case decision.ClientGone:
+		return false
+	case decision.TimedOut, decision.NoBackend:
+		return true
+	case decision.Responded:
+		return o.StatusCode >= 500 || o.BrokenOff
+	default:
+		return true
+	}
 }
 
 func (s *recorder) add(client uint64, o Observation) (requests uint64) {
@@ -149,6 +210,12 @@ type SideResult struct {
 	ClientsGone uint64
 	Errors      Errors
 	ErrorRate   float64 // from 0 to 1
+	// UserErrors, Rescued and AffectedClients describe what clients received.
+	// They are not used to judge the trial or to stop it. AffectedClients is
+	// exact below MaxCountedClients and means "at least" from there.
+	UserErrors      uint64
+	Rescued         uint64
+	AffectedClients int
 	// StatusClasses counts responses by the first digit of their status code.
 	StatusClasses [6]uint64
 	PerBackend    map[string]uint64
@@ -187,15 +254,18 @@ func (s *recorder) result() (SideResult, spread) {
 	defer s.mu.Unlock()
 
 	result := SideResult{
-		Requests:      s.requests,
-		Clients:       len(s.clients),
-		ClientsGone:   s.clientsGone,
-		Errors:        s.errors,
-		StatusClasses: s.classes,
-		PerBackend:    maps.Clone(s.perBackend),
-		LatencyP50:    s.latency.quantile(0.50),
-		LatencyP95:    s.latency.quantile(0.95),
-		LatencyP99:    s.latency.quantile(0.99),
+		Requests:        s.requests,
+		Clients:         len(s.clients),
+		ClientsGone:     s.clientsGone,
+		Errors:          s.errors,
+		UserErrors:      s.userErrors,
+		Rescued:         s.rescued,
+		AffectedClients: len(s.affected),
+		StatusClasses:   s.classes,
+		PerBackend:      maps.Clone(s.perBackend),
+		LatencyP50:      s.latency.quantile(0.50),
+		LatencyP95:      s.latency.quantile(0.95),
+		LatencyP99:      s.latency.quantile(0.99),
 	}
 	if judged := result.judged(); judged > 0 {
 		result.ErrorRate = float64(s.errors.Total()) / float64(judged)
