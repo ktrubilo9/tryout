@@ -9,6 +9,9 @@ change configuration formats and behavior; such changes are listed under
 
 ### Upgrading from 0.2.0
 
+- `reverse_proxy_cpu_percent` and `reverse_proxy_memory_percent` are the proxy
+  process, as a percent of the machine. They used to be the whole machine, so a
+  busy database on the same host made the proxy look busy. The names are unchanged.
 - Remove `async` and `buffer_size` from `logging` in the configuration file. They
   no longer exist, and the proxy does not start with unknown settings. Check your
   file with `reverse-proxy -check-config`.
@@ -33,6 +36,8 @@ change configuration formats and behavior; such changes are listed under
 
 ### Fixed
 
+- CPU and memory metrics follow this process. Load from another process on the
+  machine no longer changes them (#146).
 - A backend that gets another URL or is enabled again no longer receives requests
   for a moment on the strength of its old health. A probe of the old URL no longer
   counts for the new one.
