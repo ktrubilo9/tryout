@@ -4,6 +4,22 @@ A trial sends a share of a route's clients to other backends and compares both
 sides. This page explains how to use one. The [design](design/trials.md) explains
 how it works and why.
 
+## Before you start: plan for stopping
+
+Stopping a trial (manually, automatically or by restarting the proxy) sends
+requests back to the current backends. It does not undo what the trial backends
+have already done, such as database writes, sent emails, queued messages or
+cache changes. Both versions must be able to work with shared data while the
+trial runs and after it stops.
+
+For example, to rename a database column, add the new column without dropping
+the old one. First make the current version keep both columns in sync, then
+backfill existing rows. Make the trial version keep both columns in sync too.
+Start the trial only when both versions can read and write compatible data.
+Keep the old column while you may still return to that version; remove it only
+after the old version is retired and you have a separate recovery plan. Plan
+how to recover from unwanted side effects in the app, not in Tryout.
+
 ## Start
 
 Start a trial for the backends of a host, or name a path route with `path`:
