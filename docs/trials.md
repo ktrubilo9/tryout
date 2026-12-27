@@ -92,3 +92,8 @@ A trial also ends if a configuration change affects what it compares, or if it
 gets far more than its share, which happens when many users share one address.
 Behind another proxy, set
 [`TRUSTED_PROXY_CIDRS`](configuration.md#behind-another-proxy) to avoid that.
+
+To measure how long that stop takes, and how many users see an error before it,
+run the scenarios in [user impact](user-impact.md). A failure that the current
+version answers is counted, and so is the fact that the user received a good
+response.

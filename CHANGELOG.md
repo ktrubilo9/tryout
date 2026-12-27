@@ -21,6 +21,10 @@ change configuration formats and behavior; such changes are listed under
 
 ### Added
 
+- A user-impact run, `python3 scripts/user-impact/run.py`, measures how long a
+  bad trial runs, how many requests fail, and how many users see an error.
+  Scenarios are JSON files, including one version with no fault. See
+  `docs/user-impact.md` (#150).
 - `GET /api/trial` reports `user_errors`, `rescued` and `affected_clients` for
   each side: what clients received, beside the first-attempt error rate. The
   error rate and the automatic stop are unchanged (#140).

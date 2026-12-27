@@ -1,7 +1,7 @@
 // Command mock-backend is the demo server used by Docker Compose.
-// It is not part of the proxy. When DROP_REQUESTS is true, only requests
-// handled by / abort the connection. /health, /work, and /delay still answer,
-// which is how a trial can watch a version that looks healthy but drops traffic.
+// It is not part of the proxy. DROP_REQUESTS and FAIL_STATUS apply only to /.
+// /health, /work, and /delay still answer, which is how a trial can watch a
+// version that looks healthy but fails real traffic.
 package main
 
 import (
@@ -42,6 +42,20 @@ func writeResponse(w http.ResponseWriter, format string, args ...interface{}) {
 	}
 }
 
+// serveRoot answers /, which is the only route a fault applies to.
+// Dropping the connection wins over a status, so the two are not combined.
+func serveRoot(w http.ResponseWriter, fault faultConfig, roll int, id string) {
+	if fault.drop {
+		panic(http.ErrAbortHandler)
+	}
+	if fault.fails(roll) {
+		w.WriteHeader(fault.status)
+		writeResponse(w, "failed\n")
+		return
+	}
+	writeResponse(w, "%s\n", id)
+}
+
 // work burns a fixed amount of CPU, unlike /delay, which only waits.
 func work(rounds int) {
 	sum := sha256.Sum256([]byte(serverID))
@@ -52,14 +66,13 @@ func work(rounds int) {
 }
 
 func main() {
-	// A version that looks healthy but closes the connection on every request.
-	dropRequests := os.Getenv("DROP_REQUESTS") == "true"
+	fault, err := faultFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatalf("Mock backend fault: %v", err)
+	}
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if dropRequests {
-			panic(http.ErrAbortHandler)
-		}
-		writeResponse(w, "%s\n", serverID)
+		serveRoot(w, fault, rand.Intn(100), serverID)
 	})
 
 	// Used by the proxy health checker.

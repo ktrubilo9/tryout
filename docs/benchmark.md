@@ -2,7 +2,8 @@
 
 This benchmark answers one question: does `adaptive` serve the same load better
 than `least-connections`, and if so, is that because it knows how busy the
-backends are?
+backends are? How many users see an error before a bad trial stops is a
+different question, answered in [user impact](user-impact.md).
 
 ## What is compared
 
