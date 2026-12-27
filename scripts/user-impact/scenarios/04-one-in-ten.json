@@ -1,0 +1,10 @@
+{
+  "name": "one-in-ten",
+  "summary": "One request in ten answers 500 on / while /health stays 200, so the trial runs longer before stopping.",
+  "clients": 600,
+  "share_percent": 50,
+  "requests_per_client": 8,
+  "drop_requests": false,
+  "fail_status": 500,
+  "fail_percent": 10
+}

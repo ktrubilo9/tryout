@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 import run
 
@@ -40,11 +42,13 @@ def sample_run(**overrides: object) -> dict:
 class ScenarioTest(unittest.TestCase):
     def test_shipped_scenarios_include_one_without_a_fault(self) -> None:
         scenarios = run.load_scenarios(run.SCENARIOS)
-        self.assertGreaterEqual(len(scenarios), 3)
+        self.assertGreaterEqual(len(scenarios), 4)
         sound = [item for item in scenarios if not item["drop_requests"] and item["fail_status"] == 0]
         self.assertEqual(sound, [item for item in scenarios if item["name"] == "sound"])
-        self.assertIn("drops-every-request", [item["name"] for item in scenarios])
-        self.assertIn("answers-500", [item["name"] for item in scenarios])
+        names = [item["name"] for item in scenarios]
+        self.assertIn("drops-every-request", names)
+        self.assertIn("answers-500", names)
+        self.assertIn("one-in-ten", names)
 
     def test_a_new_file_is_a_new_scenario(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -95,7 +99,14 @@ class ReportTest(unittest.TestCase):
             "machine": "test",
             "runs_per_scenario": 2,
             "scenarios": [
-                {**SOUND, "name": "answers-500", "summary": "Answers 500.", "fail_status": 500, "fail_percent": 100},
+                {
+                    **SOUND,
+                    "name": "answers-500",
+                    "summary": "Answers 500.",
+                    "fail_status": 500,
+                    "fail_percent": 100,
+                    "max_error_increase": 10,
+                },
                 SOUND,
             ],
             "runs": runs + [sound],
@@ -104,9 +115,38 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Tryout `dev`", report)
         self.assertIn("| answers-500 | yes | 1.500 (1.000–2.000) | 20 (18–22) | 20 (18–22) | 12 (10–14) |", report)
         self.assertIn("| sound | no | still running | 0 (0–0) | 0 (0–0) | 0 (0–0) |", report)
-        self.assertIn("| sound | 80 | 50% | 2 | none | A version with no fault. |", report)
+        self.assertIn("| answers-500 | 80 | 50% | 2 | 10 pp | HTTP 500 on 100% of / | Answers 500. |", report)
+        self.assertIn("| sound | 80 | 50% | 2 | 5 pp (default) | none | A version with no fault. |", report)
         self.assertIn("HTTP 500 on 100% of /", report)
         self.assertIn("containers were removed afterwards", report)
+
+
+    def test_run_measurements_records_start_time_before_first_run(self) -> None:
+        timestamps = iter([
+            datetime(2026, 12, 27, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 12, 27, 10, 5, 0, tzinfo=timezone.utc),
+        ])
+
+        class FakeDateTime:
+            @staticmethod
+            def now(tz: timezone | None = None) -> datetime:
+                return next(timestamps)
+
+        def fake_measure(scenario: dict, repetition: int) -> dict:
+            # Simulate time advancing during the run.
+            FakeDateTime.now(timezone.utc)
+            return sample_run(scenario=scenario["name"], repetition=repetition)
+
+        with (
+            mock.patch.object(run, "datetime", FakeDateTime),
+            mock.patch.object(run, "compose"),
+            mock.patch.object(run, "wait_until_healthy"),
+            mock.patch.object(run, "proxy_version", return_value="dev"),
+            mock.patch.object(run, "measure", side_effect=fake_measure),
+            mock.patch.object(run, "git_commit", return_value="abc123"),
+        ):
+            result = run.run_measurements([SOUND], runs=1)
+        self.assertEqual(result["started_at"], "2026-12-27T10:00:00Z")
 
 
 if __name__ == "__main__":

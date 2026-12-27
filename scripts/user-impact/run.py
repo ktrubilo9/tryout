@@ -31,6 +31,7 @@ ADMIN = ("127.0.0.1", 18181)
 ADMIN_TOKEN = "user-impact-only-api-token"
 DOMAIN = "app.example.com"
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+DEFAULT_MAX_ERROR_INCREASE = 5
 
 
 def load_scenarios(directory: Path) -> list[dict[str, Any]]:
@@ -118,6 +119,12 @@ def fault_text(scenario: dict[str, Any]) -> str:
     return "none"
 
 
+def max_error_increase_text(scenario: dict[str, Any]) -> str:
+    if "max_error_increase" in scenario:
+        return f"{scenario['max_error_increase']} pp"
+    return f"{DEFAULT_MAX_ERROR_INCREASE} pp (default)"
+
+
 def seconds_until_end(started_at: str, ended_at: str) -> float | None:
     """Seconds from the proxy's own timestamps, or None when the trial is still running."""
     if not ended_at:
@@ -166,12 +173,13 @@ def render_report(result: dict[str, Any]) -> str:
             f"{_users_cell(runs)} |"
         )
     lines.extend(["", "## Settings", ""])
-    lines.append("| Scenario | Clients | Share | Requests per client | Fault | Summary |")
-    lines.append("| --- | --- | --- | --- | --- | --- |")
+    lines.append("| Scenario | Clients | Share | Requests per client | Max error increase | Fault | Summary |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
     for scenario in result["scenarios"]:
         lines.append(
             f"| {scenario['name']} | {scenario['clients']} | {scenario['share_percent']}% | "
-            f"{scenario['requests_per_client']} | {fault_text(scenario)} | {scenario['summary']} |"
+            f"{scenario['requests_per_client']} | {max_error_increase_text(scenario)} | "
+            f"{fault_text(scenario)} | {scenario['summary']} |"
         )
     lines.extend(["", "## Runs", ""])
     for run in result["runs"]:
@@ -362,6 +370,7 @@ def git_commit() -> str:
 
 
 def run_measurements(scenarios: list[dict[str, Any]], runs: int) -> dict[str, Any]:
+    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     version = ""
     measured: list[dict[str, Any]] = []
     for scenario in scenarios:
@@ -391,7 +400,7 @@ def run_measurements(scenarios: list[dict[str, Any]], runs: int) -> dict[str, An
             finally:
                 compose(env, "down", "--volumes", "--remove-orphans", check=False)
     return {
-        "started_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "started_at": started_at,
         "commit": git_commit(),
         "version": version or "not read",
         "machine": platform.platform(),

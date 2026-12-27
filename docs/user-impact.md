@@ -12,19 +12,22 @@ saw nothing wrong. The report shows both numbers.
 Scenarios are JSON files in `scripts/user-impact/scenarios/`. The program runs
 every file there. Adding one does not require a change to the program.
 
-Three come with the repository:
+Four come with the repository:
 
 | Scenario | Fault | What should happen |
 | --- | --- | --- |
 | `sound` | none | the trial keeps running and nobody sees an error |
-| `drops-every-request` | `/` closes the connection | the trial stops; the current version answers, so users see nothing wrong |
+| `drops-every-request` | `/` closes the connection | the trial stops; the current version answers, so users see nothing wrong (for requests that can be retried; the runner sends only `GET`, while a `POST` to this version would get a `502`) |
 | `answers-500` | `/` answers 500, `/health` stays 200 | the trial stops and users see the error |
+| `one-in-ten` | `/` answers 500 on 10% of requests, `/health` stays 200 | the trial runs longer before stopping, and users see the errors |
 
-Each uses 80 clients and a share of 50%, and sends up to two requests per client.
-A trial can stop itself only once both sides have at least 10 clients and the
-trial has had about 20 requests, so a smaller load would often still be running
-for lack of evidence. `/health` stays successful in every scenario: a version
-that fails its health check is removed before a trial can watch it.
+The first three use 80 clients and up to two requests per client; `one-in-ten`
+uses 600 clients and up to eight requests per client. Every scenario uses a
+share of 50%. A trial can stop itself only once both sides have at least 10
+clients and the trial has had about 20 requests, so a smaller load would often
+still be running for lack of evidence. `/health` stays successful in every
+scenario: a version that fails its health check is removed before a trial can
+watch it.
 
 The automatic stop is unchanged. These runs measure it.
 
@@ -54,6 +57,9 @@ The report records the git commit, the output of `reverse-proxy -version`, the
 scenario settings, and for each scenario the median, lowest and highest of:
 
 - seconds from the trial's start until it ended (or that it was still running);
+  the runner sends one request at a time, so the seconds mostly show how fast
+  it sends, and the number of failed requests and affected users is the better
+  number to compare;
 - failed requests, counting the first attempt, including failures the current
   version then answered;
 - requests that ended in an error for the user;
@@ -65,14 +71,14 @@ Create `scripts/user-impact/scenarios/<name>.json`:
 
 ```json
 {
-  "name": "one-in-ten",
-  "summary": "One request in ten answers 500.",
-  "clients": 80,
+  "name": "one-in-five",
+  "summary": "One request in five answers 500.",
+  "clients": 200,
   "share_percent": 50,
   "requests_per_client": 4,
   "drop_requests": false,
   "fail_status": 500,
-  "fail_percent": 10
+  "fail_percent": 20
 }
 ```
 

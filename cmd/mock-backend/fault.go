@@ -58,11 +58,5 @@ func faultFromEnv(getenv func(string) string) (faultConfig, error) {
 
 // fails reports whether roll, in 0–99, is one of the requests that answer with status.
 func (f faultConfig) fails(roll int) bool {
-	if f.status == 0 || f.percent <= 0 {
-		return false
-	}
-	if roll < 0 {
-		roll = 0
-	}
-	return roll < f.percent
+	return f.status != 0 && roll < f.percent
 }
