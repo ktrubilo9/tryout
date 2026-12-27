@@ -58,6 +58,9 @@ jobs:
       - name: Benchmark runner tests
         run: python3 -m unittest discover scripts/benchmark
 
+      - name: User-impact runner tests
+        run: python3 -m unittest discover scripts/user-impact
+
   e2e:
     name: Health checker E2E
     needs: [lint, test]

@@ -1,0 +1,10 @@
+{
+  "name": "answers-500",
+  "summary": "The trial version answers 500 on / and stays healthy on /health, so users see the error.",
+  "clients": 80,
+  "share_percent": 50,
+  "requests_per_client": 2,
+  "drop_requests": false,
+  "fail_status": 500,
+  "fail_percent": 100
+}

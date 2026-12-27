@@ -30,6 +30,7 @@ temp/
 
 # Benchmark output
 benchmark-results/
+user-impact-results/
 
 # Release archives
 /release/

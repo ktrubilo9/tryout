@@ -48,6 +48,13 @@ docker compose -f scripts/benchmark/compose.yml run --rm runner
 python3 -m unittest discover scripts/benchmark
 ```
 
+User-impact measurement (method and scenarios in `docs/user-impact.md`; its runner tests also run in CI):
+
+```bash
+python3 scripts/user-impact/run.py
+python3 -m unittest discover scripts/user-impact
+```
+
 `package.json` is only for the API docs site: after `npm ci`, `npm run docs:validate` checks `docs/openapi.yaml`.
 
 Run the proxy without Docker: `ADMIN_GRPC_TOKEN=development-only CONFIG_PATH=/path/to/config.json go run ./cmd/reverse-proxy`. Use a copy of the config: admin changes are written back to `CONFIG_PATH`, which falls back to `config.json` and then the tracked `configs/config.json`.

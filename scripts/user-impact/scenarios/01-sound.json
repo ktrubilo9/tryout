@@ -1,0 +1,10 @@
+{
+  "name": "sound",
+  "summary": "The trial version answers every request. The trial should keep running.",
+  "clients": 80,
+  "share_percent": 50,
+  "requests_per_client": 2,
+  "drop_requests": false,
+  "fail_status": 0,
+  "fail_percent": 0
+}

@@ -1,0 +1,10 @@
+{
+  "name": "drops-every-request",
+  "summary": "The trial version closes every request. Current backends answer instead, so users should see nothing wrong.",
+  "clients": 80,
+  "share_percent": 50,
+  "requests_per_client": 2,
+  "drop_requests": true,
+  "fail_status": 0,
+  "fail_percent": 0
+}

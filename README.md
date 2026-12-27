@@ -102,6 +102,7 @@ request sees either the old configuration or the new one, never a mix.
 - [Admin API guide](docs/api-reference.md) and
   [browsable reference](https://ktrubilo9.github.io/tryout/api/)
 - [Load balancer benchmark](docs/benchmark.md)
+- [User impact](docs/user-impact.md): how many users see an error before a bad trial stops
 - [Changelog](CHANGELOG.md)
 
 ## Project status

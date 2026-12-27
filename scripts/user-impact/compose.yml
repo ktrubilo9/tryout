@@ -1,0 +1,150 @@
+# Isolated stack for scripts/user-impact/run.py, which starts and removes it.
+# Ports differ from the trial end-to-end test so the two can be told apart.
+name: tryout-user-impact
+
+x-backend: &backend
+  build:
+    context: ../..
+    dockerfile: deploy/docker/mock-backend.dockerfile
+
+services:
+  app-current:
+    <<: *backend
+    hostname: app-current
+  # The scenario chooses how / fails. /health keeps answering.
+  app-trial:
+    <<: *backend
+    hostname: app-trial
+    environment:
+      - DROP_REQUESTS=${DROP_REQUESTS:-false}
+      - FAIL_STATUS=${FAIL_STATUS:-}
+      - FAIL_PERCENT=${FAIL_PERCENT:-}
+
+  reverse-proxy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/reverse-proxy.dockerfile
+    environment:
+      - CONFIG_PATH=/config/config.json
+      - ADMIN_GRPC_ADDR=0.0.0.0:50051
+      - ADMIN_GRPC_TOKEN=user-impact-only-grpc-token
+      - OPS_ADDR=0.0.0.0:9091
+      # The runner sends X-Forwarded-For so each address is a different client.
+      - TRUSTED_PROXY_CIDRS=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    # The proxy saves configuration changes, so it works on a copy.
+    entrypoint: ["sh", "-c", "cp -n /user-impact-config.json /config/config.json; exec ./reverse-proxy"]
+    configs:
+      - source: proxy
+        target: /user-impact-config.json
+    ports:
+      - "127.0.0.1:18180:8080"
+    depends_on: [app-current, app-trial]
+
+  admin-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/admin-api.dockerfile
+    environment:
+      - PROXY_ADDR=reverse-proxy:50051
+      - ADMIN_AUTH_ENABLED=true
+      - ADMIN_API_TOKEN=user-impact-only-api-token
+      - ADMIN_GRPC_TOKEN=user-impact-only-grpc-token
+    ports:
+      - "127.0.0.1:18181:8081"
+    depends_on: [reverse-proxy]
+
+configs:
+  proxy:
+    content: |
+      {
+        "server": {
+          "proxy_port": 8080,
+          "admin_grpc_port": 50051
+        },
+        "load_balancing": {
+          "strategy": "least-connections"
+        },
+        "backends": [
+          {
+            "id": "app-current",
+            "url": "http://app-current:3000",
+            "weight": 1,
+            "enabled": true
+          },
+          {
+            "id": "app-trial",
+            "url": "http://app-trial:3000",
+            "weight": 1,
+            "enabled": true
+          }
+        ],
+        "health_check": {
+          "enabled": true,
+          "probe": {
+            "type": "http",
+            "path": "/health",
+            "method": "GET",
+            "timeout_ms": 1000,
+            "success_codes": [200]
+          },
+          "schedule": {
+            "interval_ms": 1000,
+            "jitter_ms": 100
+          },
+          "concurrency": {
+            "workers": 16,
+            "queue_size": 64
+          },
+          "thresholds": {
+            "healthy": 1,
+            "unhealthy": 3
+          },
+          "recovery": {
+            "backoff": {
+              "enabled": false,
+              "initial_ms": 5000,
+              "max_ms": 30000,
+              "multiplier": 2
+            }
+          },
+          "transport": {
+            "max_idle_conns": 100,
+            "max_idle_conns_per_host": 4,
+            "max_conns_per_host": 16,
+            "keep_alive_ms": 30000
+          },
+          "passive": {
+            "enabled": false
+          }
+        },
+        "timeouts": {
+          "connect_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "keep_alive_timeout_ms": 30000,
+          "idle_conn_timeout_ms": 90000
+        },
+        "security": {
+          "policies": [
+            {
+              "id": "default",
+              "rate_limiting": {
+                "enabled": false,
+                "rate_per_ip": 100,
+                "burst": 50,
+                "window_sec": 60
+              }
+            }
+          ]
+        },
+        "logging": {
+          "enabled": true,
+          "level": "info"
+        },
+        "virtual_hosts": [
+          {
+            "domain": "app.example.com",
+            "backend_ids": ["app-current"],
+            "security_policy_id": "default"
+          }
+        ]
+      }
